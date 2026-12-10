@@ -2,6 +2,10 @@
 
 **Team:** Ryugujiken (solo) — Cardano DevX hackathon, December 2026.
 
+**Team members:**
+
+- Ardian — drakenkun81@gmail.com
+
 ArisanVault is an on-chain rotating savings circle ("arisan") escrow on
 Cardano: N members in a fixed payout order each contribute the same fixed
 amount per round to a validator; when the pot is full, that round's
