@@ -23,3 +23,7 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Aiken build output (blueprint/plutus.json is the committed copy)
+on-chain/plutus.json
+on-chain/build/
