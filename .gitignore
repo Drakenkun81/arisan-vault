@@ -27,3 +27,5 @@ Thumbs.db
 # Aiken build output (blueprint/plutus.json is the committed copy)
 on-chain/plutus.json
 on-chain/build/
+logs/
+yaci-cli.history
