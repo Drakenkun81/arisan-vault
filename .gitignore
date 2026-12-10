@@ -29,3 +29,4 @@ on-chain/plutus.json
 on-chain/build/
 logs/
 yaci-cli.history
+devnet/.yaci-devnet.log
