@@ -20,8 +20,14 @@ library's Settings protocol (`pause_protocol`), while claims are never
 gated so a pause cannot trap funds already in the pot.
 
 - Validator: `on-chain/validators/arisan.ak` (tests included, `just test-on-chain`)
-- Preprod script address: _to be deployed — recorded here once live_
-- Settings policy ID: _recorded here once the Settings instance is launched_
+- Off-chain bindings: `off-chain/src/arisan.ts` (create / contribute / claim /
+  close-partial / cancel)
+- Preprod deployment: `just deploy-preprod` launches the Settings instance,
+  creates a demo circle and runs one full round; the script address, Settings
+  policy ID and every transaction hash are recorded in
+  `deployment-preprod.json` (see "Preprod" below)
+- Frontend: `just frontend` → http://localhost:4173 (live preprod state via
+  Koios, no API key needed)
 
 ---
 
@@ -37,6 +43,7 @@ arisan-vault/
 ├── on-chain/                   # Aiken
 ├── off-chain/                  # MeshJS (TypeScript)
 ├── devnet/                     # Yaci DevKit (TypeScript)
+├── frontend/                   # Zero-dependency page + server (preprod via Koios)
 ├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
 ├── spec/                       # Protocol specification (plain Markdown)
 └── README.md
@@ -96,11 +103,33 @@ The `devnet/` directory runs a local throwaway chain via Yaci DevKit. `just test
 just test-integration
 ```
 
-## Network
+## Preprod
 
-The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:
+ArisanVault targets Cardano **preprod**. Chain access defaults to
+[Koios](https://koios.rest)' public preprod API — no API key needed
+(`KOIOS_TOKEN` only raises rate limits; a [Demeter](https://demeter.run) key
+in `DEMETER_API_KEY` switches writes to Demeter instead). See
+[`.env.example`](.env.example).
 
 ```bash
-CARDANO_NETWORK=preview
+# 1. Put a throwaway organizer mnemonic in off-chain/.env.local (gitignored,
+#    see off-chain/.env.example) and fund its address with tADA:
+#    https://docs.cardano.org/cardano-testnets/tools/faucet  (Preprod)
+# 2. Deploy: Settings launch → demo circle → 3 contributions → round-0 claim.
+#    Idempotent; records deployment-preprod.json.
+just deploy-preprod
+# 3. Read live state back (no wallet/key needed) and open the frontend.
+just -f off-chain/Justfile arisan-status
+just frontend   # http://localhost:4173
 ```
-To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task. Public networks also require a [Demeter](https://demeter.run) API key for that network (`DEMETER_API_KEY`) — set it alongside `CARDANO_NETWORK` in `.env`.
+
+The demo circle is left live at round 1 so the frontend shows real state.
+
+## Network
+
+The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project targets **preprod**:
+
+```bash
+CARDANO_NETWORK=preprod
+```
+To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task.

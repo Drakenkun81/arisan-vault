@@ -4,11 +4,13 @@ import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
   customNetwork,
+  KoiosProvider,
   MeshWallet,
   type NetworkInput,
   YaciProvider,
 } from "@meshsdk/core";
 
+import { ArisanContract } from "./arisan.js";
 import { GiftCardContract } from "./contract.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 
@@ -32,13 +34,17 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
 //     YaciProvider against its Blockfrost-compatible API; no API key is
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
-//     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+//   • INDEXER_URL absent, DEMETER_API_KEY set → Demeter's Blockfrost-compatible
+//     API.
+//   • Neither → Koios' public API for CARDANO_NETWORK. No key is needed
+//     (KOIOS_TOKEN only raises the rate limit), so a fresh checkout can read
+//     preprod and submit to it out of the box.
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+  | { kind: "blockfrost"; url: string }
+  | { kind: "koios"; network: Network; token?: string };
 
 export type GiftCardEnv = {
   network: Network;
@@ -57,10 +63,9 @@ export type EnvResult =
  * and the gitignored `.env.local` for secrets) without overriding anything
  * already set in `process.env`.
  *
- * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
- * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
- * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
- * default preview).
+ * Requires MNEMONIC in every mode. CARDANO_NETWORK is optional (preview |
+ * preprod | mainnet; default preview). DEMETER_API_KEY is optional: without
+ * it (and without a local devnet) the public Koios API is used.
  */
 export function loadEnv(
   envFiles = ["../.env", ".env.local", ".env"],
@@ -82,12 +87,19 @@ export function loadEnv(
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
-  } else {
-    const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
+  } else if ((process.env.DEMETER_API_KEY ?? "").trim()) {
     provider = {
       kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
+      url: demeterUrl(
+        network in NETWORK_IDS ? network : "preview",
+        (process.env.DEMETER_API_KEY ?? "").trim(),
+      ),
+    };
+  } else {
+    provider = {
+      kind: "koios",
+      network: network in NETWORK_IDS ? network : "preview",
+      token: (process.env.KOIOS_TOKEN ?? "").trim() || undefined,
     };
   }
 
@@ -108,6 +120,13 @@ export function loadEnv(
 
 /** Construct the chain provider described by the resolved environment. */
 export function createProvider(config: ProviderConfig): ChainProvider {
+  if (config.kind === "koios") {
+    // Public Koios instance for the network; the token only lifts rate limits.
+    return new KoiosProvider(
+      config.network === "mainnet" ? "api" : config.network,
+      config.token ?? "",
+    );
+  }
   if (config.kind === "yaci") {
     // Two-arg form wires up the faucet/topup admin API when available.
     return config.adminUrl
@@ -219,6 +238,35 @@ export async function createGiftCardContractFromEnv(options: {
 
   const settings = new ProtocolSettings({ provider, wallet, network, deployment });
   const contract = new GiftCardContract({
+    provider,
+    network,
+    wallet,
+    settings: settings.ref,
+  });
+
+  return { contract, settings, wallet, provider };
+}
+
+/**
+ * Wire up the provider, the wallet, the Settings instance in `deployment`, and
+ * an ArisanContract gated by it. Backend convenience; a frontend constructs
+ * ArisanContract directly with its own wallet.
+ */
+export async function createArisanContractFromEnv(options: {
+  env: GiftCardEnv;
+  deployment: SettingsDeployment;
+}): Promise<{
+  contract: ArisanContract;
+  settings: ProtocolSettings;
+  wallet: MeshWallet;
+  provider: ChainProvider;
+}> {
+  const { env, deployment } = options;
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const network = await resolveNetwork(env, provider);
+
+  const settings = new ProtocolSettings({ provider, wallet, network, deployment });
+  const contract = new ArisanContract({
     provider,
     network,
     wallet,

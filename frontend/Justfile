@@ -1,0 +1,14 @@
+# Frontend component — zero-dependency page + server, reads preprod via Koios.
+build:
+    @node --check server.mjs
+    @echo "frontend: static page, nothing to bundle."
+
+test: build
+    @node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');if(!h.includes('preprod.koios.rest'))process.exit(1);console.log('frontend smoke test ok')"
+
+# Serve the frontend against Cardano preprod (http://localhost:4173).
+dev:
+    node server.mjs
+
+clean:
+    @echo "frontend: nothing to clean."

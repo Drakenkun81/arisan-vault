@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ArisanVault — rotating savings circles on Cardano preprod</title>
+<style>
+  :root { color-scheme: light dark; --accent: #0a7d5c; }
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 880px; padding: 0 1rem; line-height: 1.5; }
+  h1 { margin-bottom: .2rem; } .sub { opacity: .75; margin-top: 0; }
+  .card { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  code, .mono { font-family: ui-monospace, monospace; font-size: .86em; word-break: break-all; }
+  table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: .3rem .5rem .3rem 0; vertical-align: top; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: .55rem 1rem; cursor: pointer; font-size: 1rem; }
+  .paid { color: var(--accent); font-weight: 600; } .waiting { opacity: .65; }
+  .badge { display: inline-block; border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0 .6rem; font-size: .85em; }
+</style>
+</head>
+<body>
+<h1>ArisanVault</h1>
+<p class="sub">On-chain rotating savings circles (“arisan”) on Cardano — no trusted treasurer.
+Live state below is read from the <strong>preprod</strong> testnet via Koios; no API key needed.</p>
+
+<p>
+  <button id="connect">Connect wallet (CIP-30)</button>
+  <span id="wallet" class="mono"></span>
+</p>
+
+<div class="card" id="deployment"><h2>Deployment</h2><p>Loading…</p></div>
+<div class="card" id="circles"><h2>Live circles</h2><p>Loading…</p></div>
+
+<p class="sub">Contributions are gated by a contracts-library Settings
+<code>pause_protocol</code> flag; claims are never gated, so a pause can never
+trap the pot. Writes (create / contribute / claim) run through the off-chain
+CLI — see the repo README.</p>
+
+<script>
+const KOIOS = "https://preprod.koios.rest/api/v1";
+const ada = (lovelace) => (Number(lovelace) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 6 }) + " tADA";
+const short = (s) => s && s.length > 24 ? s.slice(0, 12) + "…" + s.slice(-8) : s;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Minimal CBOR decoder for Plutus datums (tags 121+ = constructors).
+function decodeCbor(hex) {
+  const bytes = Uint8Array.from(hex.match(/../g).map((h) => parseInt(h, 16)));
+  let pos = 0;
+  const read = () => {
+    const head = bytes[pos++];
+    const major = head >> 5, minor = head & 31;
+    const arg = () => {
+      if (minor < 24) return minor;
+      if (minor === 24) return bytes[pos++];
+      if (minor === 25) { const v = (bytes[pos] << 8) | bytes[pos + 1]; pos += 2; return v; }
+      if (minor === 26) { const v = new DataView(bytes.buffer, pos, 4).getUint32(0); pos += 4; return v; }
+      if (minor === 27) { const v = new DataView(bytes.buffer, pos, 8).getBigUint64(0); pos += 8; return v; }
+      return null; // indefinite
+    };
+    if (major === 0) return Number(arg());
+    if (major === 1) return -1 - Number(arg());
+    if (major === 2 || major === 3) {
+      let out = major === 2 ? "" : "";
+      const take = (n) => { const part = bytes.slice(pos, pos + n); pos += n;
+        return major === 2 ? [...part].map((b) => b.toString(16).padStart(2, "0")).join("") : new TextDecoder().decode(part); };
+      if (minor === 31) { while (bytes[pos] !== 0xff) out += read(); pos++; return out; }
+      return take(Number(arg()));
+    }
+    if (major === 4) {
+      const items = [];
+      if (minor === 31) { while (bytes[pos] !== 0xff) items.push(read()); pos++; }
+      else for (let i = 0, n = Number(arg()); i < n; i++) items.push(read());
+      return items;
+    }
+    if (major === 5) {
+      const map = {};
+      if (minor === 31) { while (bytes[pos] !== 0xff) { const k = read(); map[k] = read(); } pos++; }
+      else for (let i = 0, n = Number(arg()); i < n; i++) { const k = read(); map[k] = read(); }
+      return map;
+    }
+    if (major === 6) { const tag = Number(arg()); const value = read();
+      return tag >= 121 && tag <= 127 ? { constructor: tag - 121, fields: value }
+        : tag >= 1280 ? { constructor: tag - 1280 + 7, fields: value } : value; }
+    if (minor === 20) return false; if (minor === 21) return true;
+    if (minor === 22) return null;
+    arg(); return undefined;
+  };
+  return read();
+}
+
+// CircleDatum { organizer, members, contribution, reserve, round, paid, deadline, round_length }
+function circleFromDatum(d) {
+  if (!d || d.constructor !== 0 || !Array.isArray(d.fields) || d.fields.length !== 8) return null;
+  const [organizer, members, contribution, reserve, round, paid, deadline, roundLength] = d.fields;
+  return { organizer, members, contribution, reserve, round, paid, deadline, roundLength };
+}
+
+async function koios(path, body) {
+  const res = await fetch(KOIOS + path, body ? {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  } : undefined);
+  if (!res.ok) throw new Error(`Koios ${path}: HTTP ${res.status}`);
+  return res.json();
+}
+
+async function main() {
+  const depEl = document.getElementById("deployment");
+  const circlesEl = document.getElementById("circles");
+  const deployment = await (await fetch("/deployment.json")).json();
+  if (deployment.pending) {
+    depEl.innerHTML = "<h2>Deployment</h2><p>Preprod deployment pending — run " +
+      "<code>just deploy-preprod</code> (needs a tADA-funded organizer wallet), then reload.</p>";
+    circlesEl.innerHTML = "<h2>Live circles</h2><p>None yet.</p>";
+    return;
+  }
+  const txRows = Object.entries(deployment.txs ?? {})
+    .map(([k, v]) => `<tr><td>${esc(k)}</td><td><a href="https://preprod.cardanoscan.io/transaction/${esc(v)}" target="_blank" rel="noreferrer">${short(v)}</a></td></tr>`).join("");
+  depEl.innerHTML = `<h2>Deployment <span class="badge">preprod</span></h2><table>
+    <tr><td>Arisan script</td><td class="mono">${esc(deployment.arisanScriptAddress)}</td></tr>
+    <tr><td>Settings policy</td><td class="mono">${esc(deployment.settingsPolicyId)}</td></tr>
+    <tr><td>Organizer</td><td class="mono">${esc(deployment.organizer)}</td></tr>
+    ${txRows}</table>`;
+
+  const utxos = await koios("/address_utxos", { _addresses: [deployment.arisanScriptAddress], _extended: true });
+  const circles = [];
+  for (const u of utxos) {
+    const datumHex = u.inline_datum?.bytes;
+    if (!datumHex) continue;
+    const circle = circleFromDatum(decodeCbor(datumHex));
+    if (circle) circles.push({ utxo: u, circle });
+  }
+  if (!circles.length) { circlesEl.innerHTML = "<h2>Live circles</h2><p>No circle UTxOs at the script address.</p>"; return; }
+  circlesEl.innerHTML = "<h2>Live circles</h2>" + circles.map(({ utxo, circle }) => {
+    const pot = circle.reserve + circle.paid.length * circle.contribution;
+    const memberRows = circle.members.map((m, i) => {
+      const paid = circle.paid.includes(m);
+      const turn = i === circle.round ? " ← receives this round" : "";
+      return `<tr><td class="mono">${short(m)}</td><td class="${paid ? "paid" : "waiting"}">${paid ? "contributed" : "waiting"}${turn}</td></tr>`;
+    }).join("");
+    return `<div class="card"><p><strong>Round ${circle.round + 1} of ${circle.members.length}</strong> ·
+      pot ${ada(pot)} · contribution ${ada(circle.contribution)} · reserve ${ada(circle.reserve)}<br>
+      deadline ${new Date(circle.deadline).toLocaleString()} ·
+      UTxO <a href="https://preprod.cardanoscan.io/transaction/${utxo.tx_hash}" target="_blank" rel="noreferrer">${short(utxo.tx_hash)}#${utxo.tx_index}</a></p>
+      <table>${memberRows}</table></div>`;
+  }).join("");
+}
+main().catch((err) => {
+  document.getElementById("circles").innerHTML = "<h2>Live circles</h2><p>Could not read preprod: " + esc(err.message) + "</p>";
+});
+
+document.getElementById("connect").addEventListener("click", async () => {
+  const el = document.getElementById("wallet");
+  const wallets = Object.entries(window.cardano ?? {}).filter(([, w]) => w && typeof w.enable === "function");
+  if (!wallets.length) { el.textContent = "No CIP-30 wallet found — install Lace/Eternl/Yoroi and switch it to preprod."; return; }
+  try {
+    const api = await wallets[0][1].enable();
+    const networkId = await api.getNetworkId();
+    const [address] = await api.getUsedAddresses();
+    el.textContent = `${wallets[0][0]} connected · network ${networkId === 0 ? "testnet" : "MAINNET — switch to preprod"} · ${short(address ?? "")}`;
+  } catch (err) { el.textContent = "Wallet connection declined."; }
+});
+</script>
+</body>
+</html>

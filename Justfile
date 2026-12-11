@@ -49,3 +49,13 @@ clean:
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'
+
+# --- Frontend (preprod, Koios, no API key) ---
+# Serve the ArisanVault frontend at http://localhost:4173.
+frontend:
+    @just -f frontend/Justfile dev
+
+# Deploy to Cardano preprod + run one demo round (needs tADA-funded
+# MNEMONIC in off-chain/.env.local; see off-chain/.env.example).
+deploy-preprod:
+    @just -f off-chain/Justfile deploy-preprod

@@ -58,3 +58,12 @@ redeem txhash: _install
 
 clean:
     @rm -rf node_modules dist
+
+# Deploy ArisanVault to Cardano preprod and run one full demo round
+# (Settings launch → circle → contributions → claim). Preprod only.
+deploy-preprod: _install
+    npx tsx scripts/deploy-preprod.ts
+
+# Read-only preprod status (deployment + live circles, via Koios).
+arisan-status: _install
+    npx tsx scripts/status.ts
