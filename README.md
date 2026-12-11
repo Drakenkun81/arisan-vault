@@ -125,6 +125,29 @@ just frontend   # http://localhost:4173
 
 The demo circle is left live at round 1 so the frontend shows real state.
 
+**Live deployment (11 Dec 2026)** — full record in
+[`deployment-preprod.json`](deployment-preprod.json):
+
+- Arisan script address:
+  `addr_test1wqstwxrydshf2s4gztky3zesumrdca8pdxlk97axlq9r07g3ksp7n`
+- Settings policy ID:
+  `8eb866008390c433a73f50f333a4bf2eb266f52cb9c95b30379d0aed`
+  (Settings address
+  `addr_test1wz8tsesqswgvgva88ag0xvayhuhtyeh49juujkesx7ws4mgk4gfss`,
+  `pause_protocol: false`)
+- Transactions: Settings launch
+  [`f64c0673…fc713`](https://preprod.cardanoscan.io/transaction/f64c067321afcea759472f27cf80e3c59230ea7e0d500fa51904a124662fc713),
+  member funding
+  [`9042081c…89bf1`](https://preprod.cardanoscan.io/transaction/9042081ce0bc983a1945dce7a2baa19ce0158eff34d9e101b952f7242e789bf1),
+  circle creation
+  [`2228cac4…25ad7`](https://preprod.cardanoscan.io/transaction/2228cac4c0aea26b216e1e93b0af1555464865b9996c125f1488359b5e925ad7),
+  contributions
+  [`c1539011…16c68`](https://preprod.cardanoscan.io/transaction/c1539011ad93c01040ca49704b97f00aea78716a4792f8d5511f27a74f316c68) /
+  [`88d98e21…8bcce`](https://preprod.cardanoscan.io/transaction/88d98e2107a30de10283fbc48e59e193638dc2a3cb55be36e34f1de095d8bcce) /
+  [`ae3d5075…14ce`](https://preprod.cardanoscan.io/transaction/ae3d507571e69d4ba730b698bb6631b6f0974d482200b8616de00f6eb13e14ce),
+  round-0 pot claim
+  [`10ff3fed…8236da`](https://preprod.cardanoscan.io/transaction/10ff3fedc43b1d4c9b220a619af8d06e2cdf4e95b9a1e9e3868c52aebb8236da)
+
 ## Network
 
 The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project targets **preprod**:

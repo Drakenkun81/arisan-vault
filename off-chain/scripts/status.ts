@@ -21,7 +21,7 @@ async function main(): Promise<void> {
     return;
   }
   const record = JSON.parse(readFileSync(deploymentPath, "utf-8"));
-  const provider = new KoiosProvider("preprod", process.env.KOIOS_TOKEN ?? "");
+  const provider = new KoiosProvider("preprod", process.env.KOIOS_TOKEN || undefined);
   const settings = new ProtocolSettings({
     provider,
     wallet: undefined as never, // read-only: fetch() never signs

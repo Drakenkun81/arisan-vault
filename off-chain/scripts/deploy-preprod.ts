@@ -301,6 +301,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(err instanceof Error ? (err.stack ?? err.message) : err);
+  if (err instanceof Error && err.cause) console.error("cause:", err.cause);
   process.exit(1);
 });

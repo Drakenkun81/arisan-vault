@@ -275,7 +275,12 @@ export class ArisanContract {
       referenceInput({ utxo: settingsUtxo, label: "settings" }),
       guard.pubKey({ keyHash: payerKeyHash }),
       // Entirely before the deadline, with a second of slack for slot rounding.
-      validity({ until: Number(datum.deadline) - 1000 }),
+      // Cap the upper bound ~12h out: a validity end a week ahead is past
+      // the ledger's time-translation horizon and the tx is refused
+      // (TimeTranslationPastHorizon) even though it is before the deadline.
+      validity({
+        until: Math.min(Number(datum.deadline) - 1000, Date.now() + 12 * 60 * 60 * 1000),
+      }),
       this.continuingOutput(next),
     ]);
   };

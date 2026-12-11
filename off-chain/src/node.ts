@@ -122,9 +122,12 @@ export function loadEnv(
 export function createProvider(config: ProviderConfig): ChainProvider {
   if (config.kind === "koios") {
     // Public Koios instance for the network; the token only lifts rate limits.
+    // Pass undefined (not "") when no token: Mesh sends `Authorization:
+    // Bearer <token>` for any string, and Koios 403s an empty bearer token,
+    // which Mesh then swallows as an empty UTxO set.
     return new KoiosProvider(
       config.network === "mainnet" ? "api" : config.network,
-      config.token ?? "",
+      config.token,
     );
   }
   if (config.kind === "yaci") {

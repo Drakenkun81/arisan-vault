@@ -1,0 +1,33 @@
+{
+  "network": "preprod",
+  "settingsDeployment": {
+    "seedUtxo": {
+      "txHash": "43aab5b4eba8623b4eb45363479cff89365594225cdd48395f805be4ef312759",
+      "outputIndex": 0
+    },
+    "authKeyHash": "7886da5e144278b343b96a7187cdfd559b7b7dd73cf52b40ee22cee6",
+    "applyDelay": 0
+  },
+  "settingsPolicyId": "8eb866008390c433a73f50f333a4bf2eb266f52cb9c95b30379d0aed",
+  "settingsTokenName": "73657474696e6773",
+  "settingsAddress": "addr_test1wz8tsesqswgvgva88ag0xvayhuhtyeh49juujkesx7ws4mgk4gfss",
+  "arisanScriptAddress": "addr_test1wqstwxrydshf2s4gztky3zesumrdca8pdxlk97axlq9r07g3ksp7n",
+  "organizer": "addr_test1qpugdkj7z3p83v6rh948rp7dl42ek7ma6u70226qac3vaeh3vhk50enzdezyk3ycy8w9fugjtmaz959wrzk5phtm4qlql6pfjc",
+  "members": [
+    "addr_test1qpth78tjx88dkn24fqdurzp39779g45k7ddae8c55xqva4urpu0g25gxrp5e3qnud24vlkj7gwmwkklcjz89scn5fe9qkrm652",
+    "addr_test1qzeq28tchxt8fsm6ppjj8z9ck9z56kxyntwhqk69nk7r2jcleq6um366hvgvxr4eahtry7vr4mcnk3u0hmvx3evgkr4qcp39s0",
+    "addr_test1qqj07cutn07tnl88amar7jvzgyt7dr2d2h5dfvpk7x48vm67cj9krzefjnaa09sywra0m5nzh2d8whcwwwy7c3rutrequ9c3cg"
+  ],
+  "contributionLovelace": "5000000",
+  "reserveLovelace": "2000000",
+  "txs": {
+    "settingsInit": "f64c067321afcea759472f27cf80e3c59230ea7e0d500fa51904a124662fc713",
+    "fundMembers": "9042081ce0bc983a1945dce7a2baa19ce0158eff34d9e101b952f7242e789bf1",
+    "createCircle": "2228cac4c0aea26b216e1e93b0af1555464865b9996c125f1488359b5e925ad7",
+    "contribute0": "c1539011ad93c01040ca49704b97f00aea78716a4792f8d5511f27a74f316c68",
+    "contribute1": "88d98e2107a30de10283fbc48e59e193638dc2a3cb55be36e34f1de095d8bcce",
+    "contribute2": "ae3d507571e69d4ba730b698bb6631b6f0974d482200b8616de00f6eb13e14ce",
+    "claimRound0": "10ff3fedc43b1d4c9b220a619af8d06e2cdf4e95b9a1e9e3868c52aebb8236da"
+  },
+  "complete": true
+}
